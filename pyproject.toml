@@ -1,0 +1,63 @@
+[build-system]
+requires = ["setuptools>=84.2.1"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rb-dmx1-artnet-bridge"
+version = "0.1.0"
+description = "Forward a local Art-Net universe to a Pioneer DJ RB-DMX1 over USB HID."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = ["hidapi>=0.16.0"]
+classifiers = [
+    "Operating System :: MacOS :: MacOS X",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX :: Linux",
+]
+
+[project.scripts]
+rb-dmx1-artnet-bridge = "rb_dmx1_artnet_bridge.cli:main"
+
+[dependency-groups]
+dev = [
+    "mypy>=2.4.1",
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
+    "ruff>=0.17.7",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+namespaces = false
+
+[tool.pytest]
+minversion = "9.0"
+testpaths = ["tests"]
+strict = true
+markers = [
+    "hardware: test a connected RB-DMX1 over USB (requires --hardware)",
+]
+addopts = ["--import-mode=importlib", "-ra"]
+filterwarnings = ["error"]
+
+[tool.coverage.run]
+source = ["rb_dmx1_artnet_bridge"]
+branch = true
+
+[tool.coverage.report]
+fail_under = 90
+precision = 2
+show_missing = true
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "B", "PT", "UP"]
+
+[tool.mypy]
+files = ["src", "tests"]
+mypy_path = "typings"
+strict = true
