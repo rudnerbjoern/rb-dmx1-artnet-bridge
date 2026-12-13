@@ -1,0 +1,41 @@
+# Python bytecode and extension modules
+__pycache__/
+*.py[cod]
+
+# Local environments and configuration
+.venv/
+venv/
+.env
+.env.*
+!.env.example
+
+# Packaging
+/build/
+/dist/
+*.egg-info/
+*.whl
+
+# Tests, coverage and static analysis
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+/.coverage
+/.coverage.*
+/coverage.xml
+/htmlcov/
+/junit.xml
+
+# Local work files
+/.tmp/
+*.log
+*.swp
+*~
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Keep shared VS Code test settings and extension recommendations
+.idea/
+/.vscode/*
+!/.vscode/settings.json
+!/.vscode/extensions.json

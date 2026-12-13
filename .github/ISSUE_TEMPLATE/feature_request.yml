@@ -1,0 +1,23 @@
+name: Feature request
+description: Suggest an improvement to the bridge, Python API or documentation.
+title: "[Feature] "
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: Describe your setup and where the current behavior falls short. Leave out serial numbers and personal details.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+      description: Describe the result you want. An example command or a short Python snippet can help.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives or workarounds
+      description: What have you tried, and what limitations remain?

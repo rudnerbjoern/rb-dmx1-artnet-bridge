@@ -1,0 +1,59 @@
+name: Bug report
+description: Report a problem with installation, Art-Net input or USB output.
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Remove serial numbers, USB device paths, usernames and other private details
+        from logs and screenshots before posting.
+  - type: input
+    id: version
+    attributes:
+      label: Bridge version or commit
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Operating system
+      options:
+        - Windows
+        - macOS
+        - Linux
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Include your OS version, Python version and installation method.
+      placeholder: "Ubuntu 26.04, Python 3.14, uv"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Include the command you ran. For Art-Net issues, include the sender, port address and whether an RB-DMX1 was connected.
+      placeholder: |
+        1. Start the bridge with ...
+        2. Send ...
+        3. Observe ...
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Expected and actual behavior
+      description: What did you expect to happen, and what did you observe?
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant output
+      description: Paste the relevant error or log lines after removing private details.
+      render: text

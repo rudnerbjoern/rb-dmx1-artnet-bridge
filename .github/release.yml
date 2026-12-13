@@ -1,0 +1,20 @@
+changelog:
+  categories:
+    - title: '✨ New features'
+      labels:
+        - enhancement
+    - title: '🐛 Bug fixes'
+      labels:
+        - bug
+    - title: '📚 Documentation'
+      labels:
+        - documentation
+    - title: '📦 Dependencies'
+      labels:
+        - dependencies
+    - title: '🔧 Maintenance'
+      labels:
+        - ci
+    - title: '🧩 Other changes'
+      labels:
+        - '*'
