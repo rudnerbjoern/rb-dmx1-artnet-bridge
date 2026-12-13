@@ -17,6 +17,11 @@ classifiers = [
     "Operating System :: POSIX :: Linux",
 ]
 
+[project.urls]
+Repository = "https://github.com/rudnerbjoern/rb-dmx1-artnet-bridge"
+Issues = "https://github.com/rudnerbjoern/rb-dmx1-artnet-bridge/issues"
+Changelog = "https://github.com/rudnerbjoern/rb-dmx1-artnet-bridge/releases"
+
 [project.scripts]
 rb-dmx1-artnet-bridge = "rb_dmx1_artnet_bridge.cli:main"
 

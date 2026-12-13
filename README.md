@@ -1,6 +1,8 @@
 # RB-DMX1 Art-Net Bridge
 
 [![CI](https://github.com/rudnerbjoern/rb-dmx1-artnet-bridge/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/rudnerbjoern/rb-dmx1-artnet-bridge/actions/workflows/ci.yml)
+[![PyPI version](https://img.shields.io/pypi/v/rb-dmx1-artnet-bridge)](https://pypi.org/project/rb-dmx1-artnet-bridge/)
+[![Monthly PyPI downloads](https://img.shields.io/pypi/dm/rb-dmx1-artnet-bridge)](https://pypi.org/project/rb-dmx1-artnet-bridge/)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB)](pyproject.toml)
 [![MIT License](https://img.shields.io/badge/License-MIT-22863A)](LICENSE)
 
@@ -21,12 +23,11 @@ one Art-Net port address at a time.
 1. Connect one RB-DMX1 to the computer that runs your Art-Net sender.
 2. Configure the sender to send ArtDmx packets to `127.0.0.1`, UDP port `6454`,
    with Art-Net port address `0`.
-3. Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and run
-   these commands from the repository root in PowerShell or a Unix shell.
+3. [Install the bridge](#install-with-pip) in a Python 3.11+ virtual environment.
+   With that environment active, start the bridge in PowerShell or a Unix shell.
 
 ```sh
-uv sync --locked --no-dev --python 3.15
-uv run --locked --no-dev rb-dmx1-artnet-bridge --universe 0
+rb-dmx1-artnet-bridge --universe 0
 ```
 
 The bridge prints `Listening` when it is ready for input. The first matching packet
@@ -71,28 +72,74 @@ for the host protocol. It is the same across units.
 
 ## Install with pip
 
-The package requires Python 3.11 or later. To install from this checkout without
-uv, use the commands for your platform. The installation includes the `hidapi`
-dependency. You can also run the installed module with
-`python -m rb_dmx1_artnet_bridge` using the environment's Python interpreter.
+Use Python 3.11 or later. Create and activate a virtual environment if you
+do not already have one.
 
 **macOS and Linux**
 
 ```sh
 python3 -m venv .venv
-.venv/bin/python -m pip install .
-.venv/bin/rb-dmx1-artnet-bridge --universe 0
+. .venv/bin/activate
 ```
 
 **Windows PowerShell**
 
 ```powershell
 py -m venv .venv
-.\.venv\Scripts\python.exe -m pip install .
-.\.venv\Scripts\rb-dmx1-artnet-bridge.exe --universe 0
+.\.venv\Scripts\Activate.ps1
+```
+
+For versions listed on [PyPI](https://pypi.org/project/rb-dmx1-artnet-bridge/),
+install the package and check the CLI without opening a device.
+
+```sh
+python -m pip install rb-dmx1-artnet-bridge
+python -m rb_dmx1_artnet_bridge --help
+```
+
+For the original GitHub release, you can also install the verified wheel directly.
+
+```sh
+python -m pip install "https://github.com/rudnerbjoern/rb-dmx1-artnet-bridge/releases/download/v0.1.0/rb_dmx1_artnet_bridge-0.1.0-py3-none-any.whl#sha256=bc6664993362756529bd41d4a768634a6304397ad686f6e4a9807aa845ea89bb"
+```
+
+To install from a checkout, run `python -m pip install .` at the repository root.
+All three methods install `hidapi` automatically.
+
+### Use as a dependency
+
+For the 0.1 series on PyPI, add the following requirement to your project's
+existing `dependencies` array in `pyproject.toml`. Then run `python -m pip install .`
+in your project.
+
+```toml
+[project]
+dependencies = [
+    "rb-dmx1-artnet-bridge>=0.1.0,<0.2.0",
+]
 ```
 
 ## Python API
+
+Import from `rb_dmx1_artnet_bridge`. The following example encodes one frame
+without opening a USB device or binding a socket.
+
+```python
+from rb_dmx1_artnet_bridge import encode_reports
+
+reports = list(encode_reports(bytes([255, 0, 128])))
+assert len(reports) == 9
+```
+
+| Export | Purpose |
+| --- | --- |
+| `run(universe, exit_on_idle=False)` | Run the blocking bridge loop on the local computer. |
+| `main(argv=None)` | Parse CLI arguments and start the bridge. |
+| `decode_dmx(packet, universe)` | Return channel bytes or `None` for invalid or unrelated datagrams. |
+| `encode_reports(channels)` | Yield nine HIDAPI reports for one frame. Invalid frame sizes raise `ValueError` on iteration. |
+| `Device` | Open one RB-DMX1 and manage its USB session. |
+| `handshake_response(host_seed, reply)` | Validate a startup reply and build the next report. Normally handled by `Device.start()`. |
+| `ARTNET_PORT`, `INPUT_TIMEOUT`, `REPORT_PERIOD` | UDP port, input timeout in seconds and report interval in seconds. |
 
 Use `Device` to send individual frames. Call `start()` before the first write.
 Each call to `send()` accepts 1–512 channel bytes and pads unused channels with zeros.
@@ -112,7 +159,8 @@ with Device() as device:
 Use the [commit message and PR title guide](.github/commit-message-instructions.md)
 when preparing changes for review.
 
-Use uv and Python 3.11–3.15 on Windows, macOS or Linux. Run these commands from
+Use [uv](https://docs.astral.sh/uv/getting-started/installation/) and Python 3.11–3.15
+on Windows, macOS or Linux. Run these commands from
 the repository root.
 
 ```powershell
@@ -198,17 +246,10 @@ includes an installable wheel (`.whl`), a Python source distribution (`.tar.gz`)
 and `SHA256SUMS`. To install a downloaded wheel in an active virtual environment,
 run `python -m pip install path/to/package.whl` with the actual wheel path.
 
-Maintainers can download the `python-distributions` artifact from a successful
-CI run to inspect the packages before publishing.
-
-1. Set the release version in `pyproject.toml`, run `uv lock` and commit both files
-   together. For subsequent patch releases, `uv version --bump patch` updates both.
-2. Push a new tag in the form `vMAJOR.MINOR.PATCH` on the release commit.
-   For example, version `0.1.0` requires the tag `v0.1.0`.
-3. The [release workflow](.github/workflows/release.yml) checks the tag against
-   the package version and runs the full CI matrix. After all checks pass, it
-   publishes the tested Linux job's platform-independent wheel and source archive
-   with checksums and generated release notes on GitHub.
+For new tags, the [release workflow](https://github.com/rudnerbjoern/rb-dmx1-artnet-bridge/actions/workflows/release.yml)
+publishes the same tested packages to GitHub, TestPyPI and PyPI in that order.
+The [maintainer guide](https://github.com/rudnerbjoern/rb-dmx1-artnet-bridge/blob/main/docs/releases.md)
+covers publisher setup, version bumps, first publication and recovery.
 
 ## License
 

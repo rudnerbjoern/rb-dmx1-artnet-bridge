@@ -3,6 +3,13 @@ name: Release
 on:
   push:
     tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+  workflow_dispatch:
+    inputs:
+      index:
+        description: Publish the original v0.1.0 GitHub assets to this index
+        type: choice
+        options: [testpypi, pypi]
+        required: true
 
 permissions:
   contents: read
@@ -10,7 +17,7 @@ permissions:
 jobs:
   version:
     name: Verify release tag
-    if: github.event.created && !github.event.deleted
+    if: github.event_name == 'push' && github.event.created && !github.event.deleted
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -62,3 +69,71 @@ jobs:
             --repo "$GITHUB_REPOSITORY" --verify-tag \
             --title "$GITHUB_REF_NAME" --generate-notes \
             "$base-py3-none-any.whl" "$base.tar.gz" SHA256SUMS
+
+  bootstrap:
+    name: Verify the original v0.1.0 packages
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fetch the exact packages released before Trusted Publishing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir dist
+          cd dist
+          gh release download v0.1.0 --repo "$GITHUB_REPOSITORY" \
+            --pattern rb_dmx1_artnet_bridge-0.1.0-py3-none-any.whl \
+            --pattern rb_dmx1_artnet_bridge-0.1.0.tar.gz
+          sha256sum --check --strict <<'SUMS'
+          bc6664993362756529bd41d4a768634a6304397ad686f6e4a9807aa845ea89bb  rb_dmx1_artnet_bridge-0.1.0-py3-none-any.whl
+          f0dc9fe6579be338914965ec86542e87c9791502f20b5d4e87545b6515b2556c  rb_dmx1_artnet_bridge-0.1.0.tar.gz
+          SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: python-distributions
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  testpypi:
+    name: Publish to TestPyPI
+    needs: [publish, bootstrap]
+    if: >-
+      !cancelled() && (needs.publish.result == 'success' ||
+      (needs.bootstrap.result == 'success' && inputs.index == 'testpypi'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: testpypi
+      url: https://test.pypi.org/project/rb-dmx1-artnet-bridge/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: python-distributions
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          repository-url: https://test.pypi.org/legacy/
+
+  pypi:
+    name: Publish to PyPI
+    needs: [testpypi, bootstrap]
+    if: >-
+      !cancelled() && ((github.event_name == 'push' && needs.testpypi.result == 'success') ||
+      (needs.bootstrap.result == 'success' && inputs.index == 'pypi'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: pypi
+      url: https://pypi.org/project/rb-dmx1-artnet-bridge/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: python-distributions
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
