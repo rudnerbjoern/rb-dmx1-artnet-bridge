@@ -65,6 +65,10 @@ start the bridge first, then [send ArtDmx](artnet.md) to `127.0.0.1:6454`.
 rb-dmx1-artnet-bridge --universe 0
 ```
 
+`--universe` takes the full decimal Port-Address. For Net 1, Sub-Net 2,
+Universe 3, use `--universe 291` because `(1 << 8) | (2 << 4) | 3 = 291`.
+The [ArtDmx sender](artnet.md) writes `\x23\x01` at offsets 14 and 15.
+
 `python -m rb_dmx1_artnet_bridge` runs the same CLI. To stop automatically
 on idle input on address 291, use the following command separately.
 It keeps running as long as valid matching input continues.
@@ -101,21 +105,71 @@ stderr and exits with 1. For exception handling in your application see the
 
 ## Frame rate, queueing and signal loss
 
-`REPORT_PERIOD` is 0.012 seconds per **frame** of nine HID writes. This
-targets about 83.3 frames per second on the host. USB work and scheduling
-can slow it down. Neither the sender's rate nor this target measures the
-physical DMX refresh rate. The loop advances a monotonic deadline and resets
-it to one period ahead if already due at the pre-write time check.
+### Which queued ArtDmx frame wins?
 
-After startup each cycle reads up to 64 queued datagrams without blocking.
-The last valid match read wins, even on the first cycle. The bridge ignores
-ArtDmx sequence numbers. A late packet with an older sequence can therefore
-replace a newer scene. The HID reports carry no Art-Net sequence number.
-Their block numbers 1 through 9 restart for each frame. If no new match
-arrives, the bridge repeats the previous levels until timeout. It does
-not merge senders or queue every frame for output. Use one sender.
-A slower sender can repeat a static scene, for example every 40 ms.
-Keep gaps well below `INPUT_TIMEOUT` (1.0 second).
+The CLI and Python `run()` send the **last valid matching frame read** at
+a target cadence of 12 ms per frame. After the first match starts USB,
+each cycle reads up to 64 queued UDP datagrams without blocking, including
+before the first write. A malformed packet or a different Port-Address
+counts toward that limit but leaves the selected levels and timer unchanged.
+Further queued packets wait for the next cycle.
+
+The bridge ignores the ArtDmx Sequence byte at offset 12. It neither sorts
+packets nor drops duplicates based on that byte. A late packet can overwrite
+a newer scene. Use one sender per Port-Address because levels from different
+senders are never merged.
+
+For example, assume the first match starts the device and the following
+packets are read in order. Each row represents one output cycle.
+
+| Target time after startup | Matching packets read (Sequence → channel 1) | Channel 1 sent |
+| --- | --- | --- |
+| 0 ms | 44 → 20, then 43 → 30 | 30, despite the lower sequence number |
+| 12 ms | None | 30, the previous level repeats |
+| 24 ms | 43 → 40 | 40, even with a repeated sequence number |
+| 36 ms | 44 → 40 | 40, with the same HID bytes as at 24 ms |
+
+### How REPORT_PERIOD sets the HID report cadence
+
+`REPORT_PERIOD = 0.012` seconds sets the target interval between complete
+frames (about 83.3 frames/s on the host). Each `Device.send()` writes nine
+HID reports back to back. **HID reports carry no sequence numbers.** The
+block index runs from 1 to 9 and starts at 1 again for every frame.
+
+The loop advances a monotonic deadline by one period per frame and sleeps
+only for the time left after writing. For example, 3 ms of work leaves
+about 9 ms to sleep. If the next deadline was already due at the pre-write
+check, the loop schedules it one period from that check. If the write itself
+runs past the deadline, the sleep can be zero. USB and OS delays can change
+the actual interval. The target does not measure physical DMX refresh.
+
+Check offline that changing only ArtDmx Sequence leaves all nine HIDAPI
+buffers identical. The fourth byte of each buffer is its block index.
+
+```python
+from rb_dmx1_artnet_bridge import REPORT_PERIOD, decode_dmx, encode_reports
+
+
+def reports_for(sequence: int) -> list[bytes]:
+    # Port-Address 0, two channels at levels 40 and 0.
+    packet = bytearray.fromhex("41 72 74 2d 4e 65 74 00 00 50 00 0e 00 00 00 00 00 02 28 00")
+    packet[12] = sequence
+    channels = decode_dmx(bytes(packet), 0)
+    assert channels == bytes([40, 0])
+    return list(encode_reports(channels))
+
+
+assert REPORT_PERIOD == 0.012
+reports = reports_for(43)
+assert reports == reports_for(44)
+assert [report[3] for report in reports] == list(range(1, 10))
+```
+
+### Signal loss and recovery
+
+Keep transmitting even when levels stay constant. A sender at 25 frames/s
+can send every 40 ms. The bridge repeats the last matching frame between
+packets until `INPUT_TIMEOUT` (1.0 second) elapses.
 
 | Event | Default behavior | With `--exit-on-idle` |
 | --- | --- | --- |

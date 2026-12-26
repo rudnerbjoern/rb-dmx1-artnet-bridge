@@ -12,6 +12,14 @@ BLACKOUT = bytes(512)
 
 
 def run(universe: int, exit_on_idle: bool = False) -> None:
+    """Forward one Art-Net Port-Address at a target cadence of 12 ms per frame.
+
+    After startup, read up to 64 queued datagrams per cycle. The last valid
+    match read wins regardless of ArtDmx Sequence. Repeat that frame until
+    the next match or signal timeout. REPORT_PERIOD (0.012 s) advances the
+    deadline once per frame. Its nine HID reports carry block indices 1..9
+    and no frame sequence number.
+    """
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as receiver:
         receiver.bind(("127.0.0.1", ARTNET_PORT))
         device = Device()

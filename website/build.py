@@ -11,6 +11,13 @@ from tempfile import TemporaryDirectory
 
 _ASSETS = Path(__file__).parent
 _PROJECT = "rb-dmx1-artnet-bridge"
+_ASK_SITE_KEY = "ask_d1dfea6c6f81e1d30adc870d"
+_ASK_NOTE = (
+    "This site has a search endpoint: "
+    f"https://context7.com/api/v2/ask?siteKey={_ASK_SITE_KEY}&query=<URL-encoded question>. "
+    "It returns documentation that answers the question, with a source link for each part. "
+    "No API key is needed. If nothing matches, it says so."
+)
 
 
 def build(output: Path) -> None:
@@ -23,11 +30,16 @@ def build(output: Path) -> None:
         "dmx-out.svg",
         "favicon.ico",
         "apple-touch-icon.png",
-        "llms.txt",
     ):
         (output / name).write_bytes((_ASSETS / name).read_bytes())
+    index = Template((_ASSETS / "llms.txt").read_text(encoding="utf-8"))
+    (output / "llms.txt").write_text(index.substitute(ask_note=_ASK_NOTE), encoding="utf-8")
     template = Template((_ASSETS / "index.html").read_text(encoding="utf-8"))
-    html = template.substitute(version=escape(version(_PROJECT)))
+    html = template.substitute(
+        ask_site_key=escape(_ASK_SITE_KEY),
+        ask_note=escape(_ASK_NOTE),
+        version=escape(version(_PROJECT)),
+    )
     (output / "index.html").write_text(html, encoding="utf-8")
 
 
