@@ -1,0 +1,13 @@
+# RB-DMX1 Art-Net Bridge
+
+> Python CLI and library for forwarding one local Art-Net universe to a Pioneer DJ RB-DMX1 over USB HID.
+
+## Getting started
+
+- [Installation and quick start](https://raw.githubusercontent.com/rudnerbjoern/rb-dmx1-artnet-bridge/main/README.md)
+- [CLI, device selection, timing and troubleshooting](https://raw.githubusercontent.com/rudnerbjoern/rb-dmx1-artnet-bridge/main/docs/bridge.md)
+
+## Reference
+
+- [ArtDmx packet format, Port-Address mapping, Python sender and QLC+](https://raw.githubusercontent.com/rudnerbjoern/rb-dmx1-artnet-bridge/main/docs/artnet.md)
+- [Python API, offline checks and USB sessions](https://raw.githubusercontent.com/rudnerbjoern/rb-dmx1-artnet-bridge/main/docs/python-api.md)

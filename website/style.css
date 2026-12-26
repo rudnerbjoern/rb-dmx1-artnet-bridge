@@ -1,0 +1,105 @@
+:root {
+  color-scheme: dark;
+  --bg: #0c1016;
+  --ink: #f3f6fc;
+  --text: #b6c0d0;
+  --line: #2a3241;
+  --mint: #78ebc5;
+  background: var(--bg);
+  color: var(--ink);
+  font: 16px/1.6 "Segoe UI", system-ui, sans-serif;
+}
+
+* { box-sizing: border-box }
+body, h1, h2, h3, p, pre { margin: 0 }
+nav, main, footer { width: min(1120px, 90%); margin-inline: auto }
+header { border-bottom: 1px solid var(--line) }
+nav, footer, .brand, .links { display: flex; align-items: center }
+nav, footer { gap: 30px; min-height: 78px; font-size: .94rem }
+.brand { margin-right: auto; gap: 10px; font-size: 1.35rem; letter-spacing: -.05em; color: var(--ink) }
+a { color: var(--text); font-weight: 600; text-decoration: none }
+a:hover { color: white; text-decoration: underline; text-underline-offset: .2em }
+.repo, .links a {
+  border: 1px solid #40485a;
+  border-radius: 9px;
+  padding: .4rem 1rem;
+  color: var(--ink);
+}
+:focus-visible { outline: 3px solid #ffcc83; outline-offset: 4px }
+section { scroll-margin-top: 20px }
+.hero, .examples, #demo {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(24px, 4vw, 56px);
+}
+.hero { padding-block: clamp(42px, 5vw, 75px); align-items: center }
+.art { width: 100%; height: auto; background: radial-gradient(ellipse, #20335780, transparent 70%) }
+h1 { font-size: clamp(3rem, 5.9vw, 4.85rem); line-height: 1.02; letter-spacing: -.063em }
+h2 { font-size: clamp(1.9rem, 3.5vw, 2.7rem); line-height: 1.2; letter-spacing: -.045em }
+h3 { font-size: 1.23rem; letter-spacing: -.035em }
+em, .guides span { color: var(--mint); font-style: normal }
+p { color: var(--text); max-width: 76ch }
+strong { color: var(--ink) }
+.eyebrow {
+  color: var(--mint);
+  font: 600 .75rem/1.5 Consolas, monospace;
+  letter-spacing: .11em;
+  text-transform: uppercase;
+  margin-bottom: 14px;
+}
+.intro h1 + p { max-width: 29rem; font-size: 1.15rem; margin-top: 21px }
+.links { gap: 16px; margin-top: 27px }
+.links a { display: grid; place-items: center; min-height: 48px; width: 9rem; padding: .5rem }
+.links .primary { color: #0b201f; background: var(--mint); border-color: var(--mint) }
+.primary:hover { background: #adffe6; text-decoration: none }
+
+#demo {
+  align-items: center;
+  background: #151c27;
+  border: 1px solid #334053;
+  border-radius: 18px;
+  padding: clamp(20px, 3vw, 36px);
+}
+#demo h2 { font-size: clamp(1.6rem, 2.5vw, 2.1rem); margin-bottom: .75rem }
+.fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem }
+label { font-weight: 600; font-size: .9rem }
+small { color: var(--text); font: .8rem Consolas, monospace }
+input, pre {
+  background: #101620;
+  border: 1px solid #334053;
+  border-radius: 9px;
+  color: var(--ink);
+}
+input { display: block; margin-top: .35rem; font: inherit; width: 100%; padding: .65rem }
+input:invalid { border-color: #ffac8a }
+output, code { font: .92rem/1.65 Consolas, "Liberation Mono", monospace; overflow-wrap: anywhere }
+output { display: block; color: var(--mint); margin-top: 1rem }
+#start, #guides { padding-top: clamp(42px, 6vw, 80px) }
+.examples { margin-block: 1.75rem }
+#start p:not(.eyebrow) { margin-top: .75rem }
+.examples > div { display: grid; grid-template-rows: auto 1fr auto }
+pre { margin-top: 1rem; padding: 1rem; white-space: pre-wrap; overflow-wrap: anywhere }
+.guides { display: grid; grid-template-columns: repeat(3, 1fr); column-gap: 32px; margin-top: 1.75rem }
+.guides a { display: flex; justify-content: space-between; padding-block: .9rem; border-top: 1px solid var(--line); color: var(--ink) }
+footer { margin-top: 64px; border-top: 1px solid var(--line); font-size: .85rem; padding-right: max(0px, 90px - 5vw) }
+footer .brand { font-size: 1rem }
+
+@media (max-width: 900px) {
+  #demo, .examples { grid-template-columns: minmax(0, 1fr) }
+  .guides { grid-template-columns: repeat(2, 1fr) }
+  .intro h1 + p { font-size: 1rem }
+  nav, footer { gap: 16px }
+}
+@media (max-width: 720px) {
+  .hero { grid-template-columns: minmax(0, 1fr); padding-bottom: 24px }
+  .art { width: min(100%, 430px); justify-self: center }
+  nav, footer { min-height: 64px; font-size: .85rem; gap: 12px }
+  nav a[href="#demo"], nav a[href="#guides"], footer .brand img { display: none }
+  nav .brand { font-size: 1.1rem; gap: 6px }
+  .repo { padding: .4rem .55rem }
+  .guides { grid-template-columns: 1fr }
+  h1 { font-size: clamp(2.4rem, 11vw, 4rem) }
+  .fields { gap: .45rem }
+  small { display: block }
+  footer { padding-right: 0; padding-bottom: 5rem }
+}

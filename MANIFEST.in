@@ -1,3 +1,5 @@
 include uv.lock
+include context7.json
+include docs/artnet.md docs/bridge.md docs/python-api.md
 recursive-include tests *.py
 recursive-include typings *.pyi

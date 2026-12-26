@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RB-DMX1 Art-Net Bridge · Local DMX output for Python</title>
+  <meta name="description" content="Forward one local Art-Net universe to a Pioneer DJ RB-DMX1 over USB. Calculate the Port-Address, start the bridge and connect a sender.">
+  <meta name="theme-color" content="#0c1016">
+  <link rel="icon" href="./favicon.ico" sizes="16x16 32x32 48x48">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml" sizes="any">
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png" sizes="180x180">
+  <link rel="describedby" href="./llms.txt">
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./demo.js"></script>
+</head>
+<body>
+  <header>
+    <nav aria-label="Main">
+      <a class="brand" href="./"><img src="./icon.svg" width="34" height="34" alt="">RB-DMX1</a>
+      <a href="#demo">Port-Address</a>
+      <a href="#start">Quick start</a>
+      <a href="#guides">Guides</a>
+      <a class="repo" href="https://github.com/rudnerbjoern/rb-dmx1-artnet-bridge">GitHub ↗</a>
+    </nav>
+  </header>
+  <main>
+    <section class="hero" aria-labelledby="heading">
+      <div class="intro">
+        <p class="eyebrow">Python 3.11+ · Windows · macOS · Linux</p>
+        <h1 id="heading">RB-DMX1<br><em>Art-Net Bridge</em></h1>
+        <p>Send one local Art-Net universe to a Pioneer DJ RB‑DMX1 over USB.
+          Use the command line or drive the device directly from Python.</p>
+        <div class="links">
+          <a class="primary" href="#start">Get started ↓</a>
+          <a href="https://pypi.org/project/rb-dmx1-artnet-bridge/">PyPI ↗</a>
+        </div>
+      </div>
+      <img class="art" src="./dmx-out.svg" alt="RB-DMX1 output panel with a single three-pin DMX socket" width="532" height="318">
+    </section>
+    <section id="demo" aria-labelledby="demo-heading">
+      <div>
+        <p class="eyebrow">Art-Net calculator</p>
+        <h2 id="demo-heading">Find your Port-Address</h2>
+        <p>Match the sender’s Net, Sub-Net and Universe fields to the CLI.
+          This example runs in your browser and sends no packets.</p>
+      </div>
+      <div>
+        <div class="fields">
+          <label>Net <small>0–127</small><input type="number" id="net" min="0" max="127" value="1" required></label>
+          <label>Sub-Net <small>0–15</small><input type="number" id="subnet" min="0" max="15" value="2" required></label>
+          <label>Universe <small>0–15</small><input type="number" id="universe" min="0" max="15" value="3" required></label>
+        </div>
+        <output for="net subnet universe" id="command">rb-dmx1-artnet-bridge --universe 291</output>
+        <noscript>Enable JavaScript to change this example.</noscript>
+      </div>
+    </section>
+    <section id="start" aria-labelledby="start-heading">
+      <p class="eyebrow">Quick start · v$version</p>
+      <h2 id="start-heading">Send your first frame</h2>
+      <div class="examples">
+        <div>
+          <h3>1. Install the bridge</h3>
+          <p>Use an active Python 3.11+ virtual environment. Check the CLI without opening a USB device.</p>
+          <pre tabindex="0"><code>python -m pip install rb-dmx1-artnet-bridge
+rb-dmx1-artnet-bridge --help</code></pre>
+        </div>
+        <div>
+          <h3>2. Start on address 0</h3>
+          <p>Connect one RB-DMX1 over USB. Leave the DMX output disconnected for the first test.</p>
+          <pre tabindex="0"><code>rb-dmx1-artnet-bridge --universe 0</code></pre>
+        </div>
+      </div>
+      <h3>3. Connect a local sender</h3>
+      <p>Wait for <strong>Listening</strong>. Send ArtDmx to <strong>127.0.0.1:6454</strong> over UDP on
+        the same computer, using Port-Address 0 and an even payload of 2 to 512 channel bytes.
+        The first matching packet starts the USB session. Look for <strong>Received ArtDmx</strong>.</p>
+      <p>Keep sending even when levels stay constant. After one second without matching input,
+        the active bridge sends zeros. By default it resumes when matching input returns.</p>
+    </section>
+    <section id="guides" aria-labelledby="guides-heading">
+      <p class="eyebrow">Documentation</p>
+      <h2 id="guides-heading">Explore the bridge</h2>
+      <div class="guides">
+        <a href="https://github.com/rudnerbjoern/rb-dmx1-artnet-bridge/blob/main/docs/bridge.md">Setup and troubleshooting <span>↗</span></a>
+        <a href="https://github.com/rudnerbjoern/rb-dmx1-artnet-bridge/blob/main/docs/artnet.md">Python sender and QLC+ <span>↗</span></a>
+        <a href="https://github.com/rudnerbjoern/rb-dmx1-artnet-bridge/blob/main/docs/python-api.md">Python API <span>↗</span></a>
+        <a href="https://github.com/rudnerbjoern/rb-dmx1-artnet-bridge/blob/main/docs/releases.md">Release guide <span>↗</span></a>
+        <a href="https://context7.com/rudnerbjoern/rb-dmx1-artnet-bridge">Context7 <span>↗</span></a>
+        <a href="./llms.txt">Documentation for agents <span>↗</span></a>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <a class="brand" href="./"><img src="./icon.svg" alt="" width="25" height="25">RB-DMX1</a>
+    <a href="https://github.com/rudnerbjoern/rb-dmx1-artnet-bridge/blob/main/LICENSE">MIT</a>
+    <a href="https://github.com/rudnerbjoern/rb-dmx1-artnet-bridge/releases">Releases ↗</a>
+  </footer>
+  <script async src="https://context7.com/widget.js" data-library="/rudnerbjoern/rb-dmx1-artnet-bridge"></script>
+</body>
+</html>

@@ -5,10 +5,11 @@
 [![Monthly PyPI downloads](https://img.shields.io/pypi/dm/rb-dmx1-artnet-bridge)](https://pypi.org/project/rb-dmx1-artnet-bridge/)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB)](pyproject.toml)
 [![MIT License](https://img.shields.io/badge/License-MIT-22863A)](LICENSE)
+[![Context7 documentation](https://img.shields.io/badge/Context7-docs-blue)](https://context7.com/rudnerbjoern/rb-dmx1-artnet-bridge)
 
 Forward one Art-Net universe to a Pioneer DJ RB-DMX1 over USB on Windows, macOS
-or Linux. Any application or script on the same computer that sends ArtDmx
-packets to `127.0.0.1:6454` can drive the bridge.
+or Linux. Use a sender on the same computer that can stream matching ArtDmx
+packets to `127.0.0.1:6454` and leave that UDP endpoint free for the bridge.
 
 ```text
 Local Art-Net sender  ── UDP 127.0.0.1:6454 ──▶  Python bridge  ── USB HID ──▶  RB-DMX1
@@ -17,6 +18,12 @@ Local Art-Net sender  ── UDP 127.0.0.1:6454 ──▶  Python bridge  ──
 The bridge uses [HIDAPI](https://pypi.org/project/hidapi/) to communicate with
 one connected RB-DMX1. It listens only on the loopback interface and forwards
 one Art-Net port address at a time.
+
+| Guide | What it covers |
+| --- | --- |
+| [Installation and operation](docs/bridge.md) | HIDAPI, CLI, startup, timing, recovery and shutdown |
+| [Art-Net senders](docs/artnet.md) | Port-Address mapping, packet layout, a Python sender and QLC+ setup |
+| [Python API](docs/python-api.md) | Blocking loop, offline checks, USB sessions and exceptions |
 
 ## Quick start
 
@@ -42,17 +49,18 @@ that the bridge has accepted a frame.
 | `--exit-on-idle` | Off | Exit after 15 seconds without initial input or after a signal timeout. |
 | `--help` | | Print usage and exit without opening the device. |
 
-While input is active, the bridge sends the latest matching frame every 12 ms.
+While input is active, the bridge targets one frame every 12 ms using the
+latest matching data it has read.
 After one second without matching input it sends a **blackout** (all 512 channels
 at zero). By default it keeps sending zero frames to maintain the USB session
 and resumes output on the next matching packet. Press **Ctrl+C** to stop.
-If output is active, the bridge sends a blackout before closing the device.
+On Ctrl+C during output the bridge attempts a blackout before closing the device.
 
 ### Device selection
 
 The bridge discovers the device at startup using the shared USB vendor and
-product codes `2b73:0022`. It selects interface 2. If HIDAPI reports no interface
-numbers, the bridge accepts a single unique path. Ambiguous selections stop
+product codes `2b73:0022`. It selects interface 2. If HIDAPI reports `-1` for
+every interface number, the bridge accepts a single unique path. Ambiguous selections stop
 before the bridge opens a device.
 
 There is no serial-number filter, saved USB path or user-specific configuration.
@@ -141,9 +149,12 @@ assert len(reports) == 9
 | `handshake_response(host_seed, reply)` | Validate a startup reply and build the next report. Normally handled by `Device.start()`. |
 | `ARTNET_PORT`, `INPUT_TIMEOUT`, `REPORT_PERIOD` | UDP port, input timeout in seconds and report interval in seconds. |
 
-Use `Device` to send individual frames. Call `start()` before the first write.
+### Send a blackout with Device
+
+Use `Device` to send individual frames to a connected RB-DMX1. Disconnect
+the DMX output for testing. Call `start()` before the first frame.
 Each call to `send()` accepts 1–512 channel bytes and pads unused channels with zeros.
-The context manager releases the device. The CLI handles continuous output and
+The context manager releases the device without a blackout. The CLI handles continuous output and
 signal timeouts.
 
 ```python
@@ -177,6 +188,23 @@ The [source package](src/rb_dmx1_artnet_bridge/) separates Art-Net decoding,
 the receive loop, the startup protocol and report encoding. Only
 [`device.py`](src/rb_dmx1_artnet_bridge/device.py) talks to HIDAPI.
 
+### Preview the project site
+
+Run `uv run --locked --no-dev python -m website.build` from the repository root.
+Open the printed loopback URL and press **Ctrl+C** to stop the preview.
+To build static files only, append `--output .local-work/bridge-pages`.
+Choose a new output directory for each build.
+
+The [project site](website/index.html) links to the Markdown guides on GitHub.
+Its address calculator runs locally in the browser without sending ArtDmx.
+The [Context7 chat widget](https://context7.com/docs/howto/chat-widget) requires
+the site domain to be allowed in the library's widget settings.
+
+Select **GitHub Actions** under **Settings → Pages**. For a public repository
+with Pages enabled, the [GitHub Pages workflow](.github/workflows/pages.yml)
+deploys on pushes to `main` that match its path filters, including merged pull
+requests. A manual run on `main` also builds and deploys the site.
+
 ### Tests
 
 The default pytest run simulates the network, clock and HIDAPI calls. It skips
@@ -196,6 +224,7 @@ uv run --locked pytest -k timeout
 | [CLI](tests/test_cli.py) | Arguments, diagnostics and exit codes |
 | [Handshake](tests/test_handshake.py) | Startup messages, invalid replies and timeouts |
 | [Device](tests/test_device.py) | Interface discovery, USB reads and writes, handle cleanup |
+| [Documentation](tests/test_documentation.py) | Context7 settings, guide links and executable examples with simulated I/O |
 | [Hardware](tests/test_hardware.py) | Optional checks with a real RB-DMX1 over USB |
 
 Shared HIDAPI fixtures live in [conftest.py](tests/conftest.py). Keep fixtures

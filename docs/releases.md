@@ -60,7 +60,7 @@ The original packages retain the README and metadata shipped with v0.1.0.
 
 1. On a working branch from `main`, update the version in `pyproject.toml`
    and run `uv lock`. Review the changes to both files and run the
-   [local checks](../README.md#run-the-ci-checks-locally).
+   [local checks](https://github.com/rudnerbjoern/rb-dmx1-artnet-bridge/blob/main/README.md#run-the-ci-checks-locally).
 2. Submit the changes through a pull request to `main`. After merge, check
    the exact release commit and its CI results.
 3. Create an annotated tag `vMAJOR.MINOR.PATCH` on that commit. Verify the
