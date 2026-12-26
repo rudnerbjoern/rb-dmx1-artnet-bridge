@@ -26,6 +26,7 @@ venv/
 /junit.xml
 
 # Local work files
+/.local-work/
 /.tmp/
 *.log
 *.swp

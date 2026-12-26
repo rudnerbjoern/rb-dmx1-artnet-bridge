@@ -115,6 +115,30 @@ def test_slow_input_reschedules_next_frame_instead_of_sending_a_burst(
     assert device.send.call_args_list == [call(b"ab"), call(bytes(512))]
 
 
+def test_queue_limit_and_arrival_order_ignore_sequence_numbers(
+    receiver: MagicMock, device: MagicMock, clock: MagicMock
+) -> None:
+    def packet(sequence: int) -> bytes:
+        frame = bytearray(art_dmx(bytes([sequence, 0])))
+        frame[12] = sequence
+        return bytes(frame)
+
+    # One startup packet, then 64 queued packets before the first write.
+    receiver.recv.side_effect = [
+        *(packet(n) for n in range(66, 0, -1)),
+        BlockingIOError,
+        KeyboardInterrupt,
+    ]
+
+    bridge.run(258)
+
+    assert device.send.call_args_list == [
+        call(bytes([2, 0])),
+        call(bytes([1, 0])),
+        call(bytes(512)),
+    ]
+
+
 def test_interrupt_before_first_frame_closes_device_without_writing(
     receiver: MagicMock, device: MagicMock, clock: MagicMock
 ) -> None:

@@ -1,0 +1,15 @@
+{
+  "$schema": "https://context7.com/schema/context7.json",
+  "projectTitle": "RB-DMX1 Art-Net Bridge",
+  "description": "Python CLI and library for forwarding one local Art-Net universe to a Pioneer DJ RB-DMX1 over USB HID on Windows, macOS and Linux. Covers ArtDmx packet decoding, loopback senders, DMX channel mapping, timed output, signal loss and direct device access.",
+  "folders": ["docs"],
+  "excludeFiles": ["releases.md"],
+  "rules": [
+    "Install rb-dmx1-artnet-bridge with Python 3.11+ and import from rb_dmx1_artnet_bridge. Use --help, decode_dmx or encode_reports for checks without USB hardware.",
+    "Send ArtDmx to 127.0.0.1 UDP 6454 on the bridge host. Match --universe to the 15-bit Port-Address (0..32767), independent of the sender's display numbering.",
+    "Use protocol version 14 or newer, a little-endian Port-Address and a big-endian even length of 2..512 bytes. Start the payload at DMX channel 1 without a start code.",
+    "Keep sending matching frames even when values are unchanged. One second without a match triggers blackout during output. With --exit-on-idle, exit after 15 seconds without a first match or after one blackout on signal loss.",
+    "Use run for blocking continuous output. Validate the universe in Python before calling run. Only one process should own the RB-DMX1 and listen on the bridge port.",
+    "For direct USB output use with Device() as device, call device.start() once and send 1..512 channel bytes per frame. Schedule writes and send any final blackout yourself. Closing the handle only releases it."
+  ]
+}
