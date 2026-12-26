@@ -11,7 +11,7 @@ from unittest.mock import MagicMock, call
 import pytest
 
 import rb_dmx1_artnet_bridge as api
-from rb_dmx1_artnet_bridge import bridge, cli
+from rb_dmx1_artnet_bridge import bridge, cli, device
 
 ROOT = Path(__file__).resolve().parents[1]
 GUIDES = ("bridge.md", "artnet.md", "python-api.md")
@@ -74,7 +74,8 @@ def test_cli_examples(monkeypatch: pytest.MonkeyPatch) -> None:
 
 SENDER = "Send continuous ArtDmx from Python over UDP"
 RUN = "Run the blocking bridge and handle errors"
-DIRECT = {"Send a blackout with Device", "Choose a USB device and send one blackout"}
+DIAGNOSTIC = "Diagnose Device.start() and Device.send() failures"
+DIRECT = {"Send a blackout with Device", "Choose a USB device and send one blackout", DIAGNOSTIC}
 
 
 def examples() -> list[tuple[str, str, int, str]]:
@@ -94,8 +95,69 @@ def examples() -> list[tuple[str, str, int, str]]:
 EXAMPLES = examples()
 
 
+def test_documented_artdmx_builder() -> None:
+    (example,) = [code for _, _, _, code in EXAMPLES if "def build_artdmx(" in code]
+    namespace: dict[str, object] = {}
+    exec(example, namespace)
+    build = namespace["build_artdmx"]
+    assert callable(build)
+
+    for address in (0, 291, 32767):
+        for count in range(2, 513, 2):
+            channels = (bytes(range(256)) * 2)[:count]
+            packet = build(address, channels)
+            assert packet[:14] == bytes.fromhex("41 72 74 2d 4e 65 74 00 00 50 00 0e 00 00")
+            assert packet[14:18] == bytes([address & 255, address >> 8, count >> 8, count & 255])
+            assert api.decode_dmx(packet, address) == channels
+
+    for count in (0, 1, 3, 511, 513, 514):
+        with pytest.raises(ValueError, match="channel count"):
+            build(0, bytes(count))
+    for address in (-1, 32768):
+        with pytest.raises(ValueError, match="Port-Address"):
+            build(address, bytes(2))
+
+
 def test_io_examples_present() -> None:
     assert {SENDER, RUN, *DIRECT} <= {section for _, section, _, _ in EXAMPLES}
+
+
+@pytest.mark.parametrize(
+    ("failure", "message"),
+    [
+        ("0x13", "Device.start(): TimeoutError: RB-DMX1 did not return startup stage 0x13"),
+        ("0x15", "Device.start(): TimeoutError: RB-DMX1 did not return startup stage 0x15"),
+        ("config", "Device.start(): OSError: Short HID write: 64 bytes"),
+        ("frame", "Device.send(): OSError: Short HID write: 64 bytes"),
+        ("closed", "Device.send(): RuntimeError: The RB-DMX1 device is closed"),
+    ],
+)
+def test_device_diagnostic_example(
+    failure: str, message: str, hid_api: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (example,) = [code for _, section, _, code in EXAMPLES if section == DIAGNOSTIC]
+    handle = hid_api.device.return_value
+    clock = MagicMock()
+    monkeypatch.setattr(device, "time", clock)
+    if failure in ("0x13", "0x15"):
+        # Exercise the real read deadline for the selected stage without USB.
+        clock.monotonic.side_effect = [0, 0, 3]
+        handle.read.return_value = []
+        monkeypatch.setattr(
+            api.Device, "_handshake", lambda self: self.wait_for_stage(int(failure, 16))
+        )
+    elif failure == "closed":
+        monkeypatch.setattr(api.Device, "start", api.Device.close)
+    else:
+        monkeypatch.setattr(api.Device, "_handshake", MagicMock())
+        # Fail configuration or the second frame block. Any further write fails the test.
+        handle.write.side_effect = [64] if failure == "config" else [65, 65, 64]
+
+    with pytest.raises(SystemExit) as exc:
+        exec(example, {"__name__": "__main__"})
+    assert exc.value.code == message
+    assert message in (ROOT / "docs/python-api.md").read_text(encoding="utf-8").splitlines()
+    handle.close.assert_called_once()
 
 
 @pytest.mark.parametrize(
@@ -110,6 +172,7 @@ def test_python_example(
     code: str,
     monkeypatch: pytest.MonkeyPatch,
     hid_api: MagicMock,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     # Each example starts with fresh globals. Keep the real parser, loop and encoder.
     udp = MagicMock()
@@ -126,6 +189,11 @@ def test_python_example(
 
     program = compile("\n" * (line - 1) + code, path, "exec")
     exec(program, {"__name__": "__main__"})
+
+    if section == DIAGNOSTIC:
+        output = capsys.readouterr().out
+        assert output in (ROOT / path).read_text(encoding="utf-8")
+        assert output.endswith("Device.send() completed all nine HID writes\n")
 
     handle = hid_api.device.return_value
     if section == SENDER:

@@ -7,6 +7,12 @@ from .bridge import run
 
 
 def main(argv: Sequence[str] | None = None) -> None:
+    r"""Run the bridge for one decimal Art-Net Port-Address (0..32767).
+
+    Compute --universe as (net << 8) | (subnet << 4) | universe.
+    Net 1, Sub-Net 2, Universe 3 give --universe 291 (0x0123).
+    The ArtDmx sender puts b"\x23\x01" at packet[14:16], low byte first.
+    """
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--universe", type=int, default=0, help="Art-Net port address (default: 0)")
     parser.add_argument(

@@ -72,5 +72,8 @@ def test_close_is_idempotent(hid_api: MagicMock) -> None:
     device.close()
     device.close()
     hid_api.device.return_value.close.assert_called_once()
-    with pytest.raises(RuntimeError, match="closed"):
+    with pytest.raises(RuntimeError, match="^The RB-DMX1 device is closed$"):
+        device.start()
+    with pytest.raises(RuntimeError, match="^The RB-DMX1 device is closed$"):
         device.send(b"\0")
+    hid_api.device.return_value.write.assert_not_called()

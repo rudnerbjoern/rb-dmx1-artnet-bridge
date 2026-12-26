@@ -82,6 +82,13 @@ class Device:
             raise ValueError("RB-DMX1 rejected the startup response")
 
     def start(self) -> None:
+        """Start the open device and configure DMX timing.
+
+        Each stage (0x13, 0x15) has a separate three-second timeout.
+        TimeoutError identifies the missing stage. Invalid replies can raise
+        ValueError. Both start() and send() raise RuntimeError after close()
+        and OSError on a failed or short 65-byte HIDAPI write.
+        """
         self._handshake()
         time.sleep(0.24)
         self.write(b"\0" + DMX_CONFIGURATION)
@@ -89,6 +96,12 @@ class Device:
         print("RB-DMX1 startup acknowledged; DMX timing configured", flush=True)
 
     def send(self, channels: bytes) -> None:
+        """Write one frame in nine blocks, stopping at the first error.
+
+        A short write raises OSError with the actual byte count. Each HIDAPI
+        buffer includes a zero report ID plus 64 report bytes. A closed
+        device raises RuntimeError on write. See docs/python-api.md for recovery.
+        """
         for report in encode_reports(channels):
             self.write(report)
 

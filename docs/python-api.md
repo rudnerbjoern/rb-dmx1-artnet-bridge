@@ -132,15 +132,90 @@ with Device() as device:
 
 ## Diagnose Device.start() and Device.send() failures
 
-When logging exceptions, record both the operation and the exception
-message. Catch `TimeoutError` before `OSError` if handling them separately.
-These are example diagnostics from the USB wrapper.
+Stop the bridge and other USB clients. Connect one RB-DMX1 and disconnect
+the DMX output cable for this test. Run the following Python script from
+an environment with the bridge installed. It opens the adapter, starts it
+once and sends one all-zero frame. It needs no Art-Net sender.
 
-| Exception and message | Meaning and recovery |
-| --- | --- |
-| `TimeoutError: RB-DMX1 did not return startup stage 0x13` | No matching challenge arrived within the stage wait. For `0x15` the missing reply is the acknowledgement. Check the USB connection, release other clients and start a fresh session. The Art-Net idle policy is independent of USB startup. |
-| `OSError: Short HID write: 64 bytes` | In this example HIDAPI reported 64 of the requested 65 bytes. Startup or frame transmission stops at the failed write. Check the cable and device access, close the session and restart before sending another complete frame. |
-| `RuntimeError: The RB-DMX1 device is closed` | A write or read used a released handle. Keep `send` inside the `with Device()` block. If the block has ended, open a new instance and call `start()` again. |
+```python
+from rb_dmx1_artnet_bridge import Device
+
+operation = "Device()"
+try:
+    with Device() as device:
+        operation = "Device.start()"
+        device.start()
+        operation = "Device.send()"
+        device.send(bytes(512))
+        operation = "Device.close()"
+except (OSError, RuntimeError, ValueError) as error:
+    raise SystemExit(f"{operation}: {type(error).__name__}: {error}") from None
+
+print("Device.send() completed all nine HID writes")
+```
+
+The script adds the operation name and exception type to the library's
+message and exits with a nonzero status on failure. A successful write
+confirms only the host-side transfer. The last line below comes from the
+script and the first from `Device.start()`.
+
+```text
+RB-DMX1 startup acknowledged; DMX timing configured
+Device.send() completed all nine HID writes
+```
+
+### Startup stage timeout
+
+Example errors from separate runs:
+
+```text
+Device.start(): TimeoutError: RB-DMX1 did not return startup stage 0x13
+Device.start(): TimeoutError: RB-DMX1 did not return startup stage 0x15
+```
+
+Each `wait_for_stage()` call has its own three-second deadline. Stage
+`0x13` waits for the initial challenge. Stage `0x15` waits for the
+acknowledgement after the host sends its response. A short read, an
+unexpected header or another stage can arrive without satisfying the wait.
+A matching acknowledgement with invalid contents can instead raise
+`ValueError: RB-DMX1 rejected the startup response`.
+
+Record the missing stage. Let the context manager close the session,
+check the USB connection, stop competing clients and reconnect the adapter
+before rerunning the script. `--exit-on-idle` controls Art-Net input and
+cannot change these USB deadlines. Catch `TimeoutError` before `OSError`
+if you need separate handlers.
+
+### Short HID write during startup or frame output
+
+```text
+Device.start(): OSError: Short HID write: 64 bytes
+Device.send(): OSError: Short HID write: 64 bytes
+```
+
+The number is the byte count returned by HIDAPI. Both operations request
+**65 bytes per write** including the leading zero report ID. A return of
+64 is short even though the USB report itself is 64 bytes. A negative
+return instead produces `OSError: HID write failed: <backend message>`.
+
+If `start()` fails, stop before sending frames. If `send()` fails, earlier
+blocks may already have reached the device. The remaining blocks are
+skipped and even a blackout can be incomplete. Check the cable, power and
+USB access. After correcting the problem, open a fresh session, call
+`start()` and resend a complete frame. There is no automatic retry.
+
+### Closed device
+
+```text
+Device.start(): RuntimeError: The RB-DMX1 device is closed
+Device.send(): RuntimeError: The RB-DMX1 device is closed
+```
+
+This indicates use after `close()` or after leaving the `with` block.
+Check the indentation of the calls and stop any background writer before
+the block ends. Keep both calls inside the same open context as above.
+Calling `start()` on a closed object cannot reopen it. Create a new
+`Device()` and start it once. Closing a handle does not send a blackout.
 
 ## Check a startup reply without a USB device
 
