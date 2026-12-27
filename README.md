@@ -260,16 +260,24 @@ uv run --locked ruff format --check
 uv run --locked ruff check
 uv run --locked mypy
 uv run --locked pytest --cov
+uv run --locked pytest .github/scripts
 ```
 
 The coverage run enforces a **90% minimum** across statements and branches.
 Use plain `pytest` when working on individual tests. To apply formatting, run
 `uv run --locked ruff format`.
 
-[GitHub Actions](.github/workflows/ci.yml) runs these checks on Windows, macOS and
-Linux with Python 3.11 through 3.15 on pushes, pull requests and manual runs.
-The Python 3.15 jobs also build a source distribution and a wheel and check the
-installed CLI outside the checkout. Run `uv build` to create both packages in `dist/`.
+[GitHub Actions](.github/workflows/ci.yml) tests pull requests and manual runs on
+Windows, macOS and Linux with Python 3.11 through 3.15. Pushing to a feature
+branch updates the PR checks without starting a second push run. The Python
+3.15 jobs also build a source distribution and a wheel and check the installed
+CLI outside the checkout. Run `uv build` to create both packages in `dist/`.
+
+On a push to `main`, CI compares the merged Git tree with the tree tested by
+the latest CI run for the merged PR. If the trees match and all 15 jobs passed,
+CI runs only the Ubuntu 3.15 job after the comparison. It builds and tests fresh
+packages on `main`. A changed tree, missing evidence or an API error triggers
+the full matrix. The script tests above simulate GitHub responses locally.
 
 [Dependabot](.github/dependabot.yml) checks Python packages and GitHub Actions
 weekly. To refresh dependencies manually, run `uv lock --upgrade`, review the
@@ -282,7 +290,8 @@ includes an installable wheel (`.whl`), a Python source distribution (`.tar.gz`)
 and `SHA256SUMS`. To install a downloaded wheel in an active virtual environment,
 run `python -m pip install path/to/package.whl` with the actual wheel path.
 
-For new tags, the [release workflow](https://github.com/rudnerbjoern/rb-dmx1-artnet-bridge/actions/workflows/release.yml)
+After a release PR merges and CI succeeds on `main`, the
+[release workflow](https://github.com/rudnerbjoern/rb-dmx1-artnet-bridge/actions/workflows/release.yml)
 publishes the same tested packages to GitHub, TestPyPI and PyPI in that order.
 The [maintainer guide](https://github.com/rudnerbjoern/rb-dmx1-artnet-bridge/blob/main/docs/releases.md)
 covers publisher setup, version bumps, first publication and recovery.

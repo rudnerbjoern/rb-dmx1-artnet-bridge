@@ -58,22 +58,18 @@ The original packages retain the README and metadata shipped with v0.1.0.
 
 ## Subsequent versions
 
-1. On a working branch from `main`, update the version in `pyproject.toml`
+1. On a branch named `release/X.Y.Z` from `main`, update the version in `pyproject.toml`
    and run `uv lock`. Review the changes to both files and run the
    [local checks](https://github.com/rudnerbjoern/rb-dmx1-artnet-bridge/blob/main/README.md#run-the-ci-checks-locally).
-2. Submit the changes through a pull request to `main`. After merge, check
-   the exact release commit and its CI results.
-3. Create an annotated tag `vMAJOR.MINOR.PATCH` on that commit. Verify the
-   destination and push only that tag. For example, for version `0.1.1`
-   on a clean, synchronized `main` checkout, use the following commands.
-
-   ```sh
-   git tag -a v0.1.1 -m "Release v0.1.1" HEAD
-   git push origin refs/tags/v0.1.1:refs/tags/v0.1.1
-   ```
-
-4. The workflow validates the version, reruns the full CI matrix and creates
-   the GitHub release. The same Linux-built wheel and source archive go to
+2. Open a pull request to `main` in this repository. For example, branch
+   `release/0.1.1` must set version `0.1.1`. Wait for the full CI matrix to pass.
+3. After merge, CI checks the PR head, all 15 job results and a seven-day
+   artifact whose name identifies the PR and tested Git tree. If the merged
+   tree matches, only Ubuntu with Python 3.15 runs again. Otherwise CI runs
+   the full matrix. Both paths build and test fresh packages on `main`.
+4. The release workflow validates the release PR, version and successful
+   `main` run before creating the GitHub release. The same Linux-built wheel
+   and source archive from that `main` run go to
    TestPyPI first. PyPI runs only after the TestPyPI job succeeds.
 5. Check the release notes, hashes and installation as above using the new
    version. Only the package files go to the indexes. GitHub also hosts the
