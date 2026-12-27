@@ -122,16 +122,29 @@ All three methods install `hidapi` automatically.
 
 ### Use as a dependency
 
-For the 0.1 series on PyPI, add the following requirement to your project's
+For the 0.2 series on PyPI, add the following requirement to your project's
 existing `dependencies` array in `pyproject.toml`. Then run `python -m pip install .`
 in your project.
 
 ```toml
 [project]
 dependencies = [
-    "rb-dmx1-artnet-bridge>=0.1.0,<0.2.0",
+    "rb-dmx1-artnet-bridge>=0.2.0,<0.3.0",
 ]
 ```
+
+### Upgrading from 0.1
+
+Version 0.2.0 changes how the bridge handles failures. By default, the CLI
+and Python `run()` retry failed sessions until interrupted. The CLI also
+restarts a worker that exits unexpectedly or stalls for ten seconds. Keep
+the sender streaming so a new session receives fresh levels.
+
+If your integration expects transport errors to end the session, use
+`--exit-on-idle` or `run(universe, exit_on_idle=True)`. This mode also exits
+on signal loss. Direct `Device` calls continue to raise errors. In scripts
+that call `main()`, place the call under `if __name__ == "__main__":` so
+the worker can import the script safely.
 
 ## Python API
 
@@ -287,7 +300,9 @@ lockfile diff and rerun the checks. Commit `uv.lock` with dependency changes.
 
 Each [GitHub release](https://github.com/rudnerbjoern/rb-dmx1-artnet-bridge/releases)
 includes an installable wheel (`.whl`), a Python source distribution (`.tar.gz`)
-and `SHA256SUMS`. To install a downloaded wheel in an active virtual environment,
+and SHA-256 checksums. Starting with v0.2.0, each package has a matching
+`.sha256` file. The original v0.1.0 release uses `SHA256SUMS`.
+To install a downloaded wheel in an active virtual environment,
 run `python -m pip install path/to/package.whl` with the actual wheel path.
 
 After a release PR merges and CI succeeds on `main`, the
