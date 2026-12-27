@@ -62,6 +62,8 @@ def test_cli_examples(monkeypatch: pytest.MonkeyPatch) -> None:
     commands = re.findall(r"^```sh\n(.*?)^```$", guide, re.MULTILINE | re.DOTALL)
     run = MagicMock()
     monkeypatch.setattr(cli, "run", run)
+    supervise = MagicMock()
+    monkeypatch.setattr(cli, "supervise", supervise)
     for block in commands:
         for line in block.splitlines():
             args = shlex.split(line)
@@ -69,7 +71,8 @@ def test_cli_examples(monkeypatch: pytest.MonkeyPatch) -> None:
                 cli.main(args[3:])
             elif args[:1] == ["rb-dmx1-artnet-bridge"]:
                 cli.main(args[1:])
-    assert run.call_args_list == [call(0, False), call(291, True)]
+    supervise.assert_called_once_with(0)
+    run.assert_called_once_with(291, True)
 
 
 SENDER = "Send continuous ArtDmx from Python over UDP"

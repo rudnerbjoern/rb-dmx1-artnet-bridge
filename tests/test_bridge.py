@@ -69,6 +69,37 @@ def test_startup_timeout_without_matching_data(
     device.close.assert_called_once()
 
 
+def test_oversized_datagrams_do_not_start_output_or_delay_blackout(
+    receiver: MagicMock, device: MagicMock, clock: MagicMock
+) -> None:
+    channels = b"ab"
+    packet = art_dmx(channels)
+    oversized = packet.ljust(65_507, b"\0")
+    pending = iter([oversized, packet, None, oversized, None])
+
+    def recv(size: int) -> bytes:
+        datagram = next(pending)
+        if datagram is None:
+            raise BlockingIOError
+        if datagram == packet:
+            device.start.assert_not_called()
+        if len(datagram) > size:
+            # Winsock reports WSAEMSGSIZE instead of returning a truncated datagram.
+            raise OSError(10040, "Message too long")
+        return datagram
+
+    def expire_input(delay: float) -> None:
+        clock.monotonic.return_value = 1.001
+
+    receiver.recv.side_effect = recv
+    clock.sleep.side_effect = expire_input
+    bridge.run(258, exit_on_idle=True)
+
+    device.start.assert_called_once()
+    assert device.send.call_args_list == [call(channels), call(bytes(512))]
+    device.close.assert_called_once()
+
+
 def test_latest_frame_wins_and_input_recovers_after_blackout(
     receiver: MagicMock, device: MagicMock, clock: MagicMock
 ) -> None:
@@ -189,3 +220,164 @@ def test_interrupt_before_first_frame_closes_device_without_writing(
     device.send.assert_not_called()
     device.close.assert_called_once()
     clock.sleep.assert_not_called()
+
+
+def test_bad_packets_do_not_refresh_signal_or_reset_session(
+    receiver: MagicMock, device: MagicMock, clock: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    receiver.recv.side_effect = [
+        b"bad",
+        b"first",
+        BlockingIOError,
+        b"bad",
+        BlockingIOError,
+        b"next",
+        BlockingIOError,
+        KeyboardInterrupt,
+    ]
+    decode = MagicMock(side_effect=[ValueError(), b"ab", RuntimeError(), b"cd"])
+    monkeypatch.setattr(bridge, "decode_dmx", decode)
+    clock.sleep.side_effect = lambda _: setattr(clock.monotonic, "return_value", 1.1)
+
+    bridge.run(258)
+
+    device.start.assert_called_once()
+    assert device.send.call_args_list == [
+        call(b"ab"),
+        call(bytes(512)),
+        call(b"cd"),
+        call(bytes(512)),
+    ]
+
+
+def test_single_failed_write_uses_newest_frame_on_next_tick(
+    receiver: MagicMock, device: MagicMock, clock: MagicMock
+) -> None:
+    receiver.recv.side_effect = [
+        art_dmx(b"ab"),
+        BlockingIOError,
+        art_dmx(b"cd"),
+        BlockingIOError,
+        KeyboardInterrupt,
+    ]
+    device.send.side_effect = [OSError("short write"), None, None]
+
+    bridge.run(258)
+
+    device.start.assert_called_once()
+    assert device.send.call_args_list == [call(b"ab"), call(b"cd"), call(bytes(512))]
+    assert clock.sleep.call_args_list[0] == call(REPORT_PERIOD)
+
+
+def test_repeated_write_failure_reopens_without_replaying_old_scene(
+    receiver: MagicMock, clock: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    failed, fresh = MagicMock(spec=Device), MagicMock(spec=Device)
+    failed.send.side_effect = OSError("disconnected")
+    failed.close.side_effect = RuntimeError("handle lost")
+    monkeypatch.setattr(bridge, "Device", MagicMock(side_effect=[failed, fresh]))
+    receiver.recv.side_effect = [
+        art_dmx(b"ab"),
+        BlockingIOError,
+        BlockingIOError,
+        TimeoutError,
+        art_dmx(b"cd"),
+        BlockingIOError,
+        KeyboardInterrupt,
+    ]
+
+    bridge.run(258)
+
+    assert failed.send.call_args_list == [call(b"ab"), call(b"ab"), call(bytes(512))]
+    failed.close.assert_called_once()
+    clock.sleep.assert_any_call(1.0)
+    assert receiver.bind.call_count == 2
+    fresh.start.assert_called_once()
+    assert fresh.send.call_args_list == [call(b"cd"), call(bytes(512))]
+    fresh.close.assert_called_once()
+
+
+def test_retries_busy_port_missing_adapter_and_startup_timeout(
+    receiver: MagicMock, clock: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    receiver.bind.side_effect = [OSError("busy"), None, None, None]
+    receiver.recv.side_effect = [art_dmx(b"ab"), art_dmx(b"cd"), BlockingIOError, KeyboardInterrupt]
+    failed, fresh = MagicMock(spec=Device), MagicMock(spec=Device)
+    failed.start.side_effect = TimeoutError("no response")
+    devices = MagicMock(side_effect=[RuntimeError("unplugged"), failed, fresh])
+    monkeypatch.setattr(bridge, "Device", devices)
+
+    bridge.run(258)
+
+    assert clock.sleep.call_args_list[:3] == [call(1.0)] * 3
+    failed.send.assert_not_called()
+    failed.close.assert_called_once()
+    assert fresh.send.call_args_list == [call(b"cd"), call(bytes(512))]
+    fresh.close.assert_called_once()
+
+
+def test_socket_error_blacks_out_before_restart(
+    receiver: MagicMock, device: MagicMock, clock: MagicMock
+) -> None:
+    receiver.recv.side_effect = [
+        art_dmx(b"ab"),
+        BlockingIOError,
+        OSError("socket lost"),
+        KeyboardInterrupt,
+    ]
+    bridge.run(258)
+    assert device.send.call_args_list == [call(b"ab"), call(bytes(512))]
+    assert receiver.bind.call_count == 2
+    assert device.close.call_count == 2
+
+
+def test_ctrl_c_still_stops_if_blackout_and_close_fail(
+    receiver: MagicMock, device: MagicMock, clock: MagicMock
+) -> None:
+    receiver.recv.side_effect = [art_dmx(b"ab"), BlockingIOError, KeyboardInterrupt]
+    device.send.side_effect = [None, OSError("disconnected")]
+    device.close.side_effect = OSError("already gone")
+    bridge.run(258)
+    receiver.bind.assert_called_once()
+    device.close.assert_called_once()
+
+
+def test_interrupt_during_reconnect_stops_retries(receiver: MagicMock, clock: MagicMock) -> None:
+    receiver.bind.side_effect = OSError("busy")
+    clock.sleep.side_effect = KeyboardInterrupt
+    bridge.run(258)
+    receiver.bind.assert_called_once()
+
+
+def test_single_session_reports_transport_error(
+    receiver: MagicMock, device: MagicMock, clock: MagicMock
+) -> None:
+    receiver.recv.side_effect = [art_dmx(b"ab"), BlockingIOError]
+    device.send.side_effect = [OSError("failed"), None]
+    with pytest.raises(OSError, match="failed"):
+        bridge.run(258, exit_on_idle=True)
+    device.send.assert_called_with(bytes(512))
+    device.close.assert_called_once()
+    clock.sleep.assert_not_called()
+
+
+def test_persistent_decoder_failure_resets_instead_of_silently_discarding_everything(
+    receiver: MagicMock, device: MagicMock, clock: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    receiver.recv.side_effect = [b"bad"] * 3 + [b"good", BlockingIOError, KeyboardInterrupt]
+    decoder = MagicMock(side_effect=[RuntimeError] * 3 + [b"cd"])
+    monkeypatch.setattr(bridge, "decode_dmx", decoder)
+
+    bridge.run(258)
+
+    assert receiver.bind.call_count == 2
+    assert device.send.call_args_list == [call(b"cd"), call(bytes(512))]
+
+
+def test_closed_console_does_not_break_output(
+    receiver: MagicMock, device: MagicMock, clock: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    receiver.recv.side_effect = [art_dmx(b"ab"), BlockingIOError, KeyboardInterrupt]
+    monkeypatch.setattr("builtins.print", MagicMock(side_effect=BrokenPipeError))
+    bridge.run(258)
+    assert device.send.call_args_list == [call(b"ab"), call(bytes(512))]

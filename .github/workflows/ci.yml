@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: ["**"]
+    branches: [main]
   pull_request:
   workflow_dispatch:
   workflow_call:
@@ -11,15 +11,42 @@ permissions:
   contents: read
 
 jobs:
+  plan:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+    outputs:
+      reuse: ${{ steps.compare.outputs.reuse }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - name: Compare the merged tree with successful PR checks
+        id: compare
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: python3 -I .github/scripts/check_matrix.py
+
   check:
+    needs: plan
+    # PR and manual runs skip planning. Only a confirmed match reduces the matrix.
+    if: "!cancelled()"
     name: ${{ matrix.os }} / Python ${{ matrix.python }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     strategy:
       fail-fast: false
-      matrix:
-        os: [windows-latest, macos-latest, ubuntu-latest]
-        python: ["3.11", "3.12", "3.13", "3.14", "3.15"]
+      matrix: >-
+        ${{ fromJSON(
+          needs.plan.result == 'success' && needs.plan.outputs.reuse == 'true' &&
+          '{"os":["ubuntu-latest"],"python":["3.15"]}' ||
+          '{"os":["windows-latest","macos-latest","ubuntu-latest"],"python":["3.11","3.12","3.13","3.14","3.15"]}') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -34,6 +61,9 @@ jobs:
       - run: uv run --locked ruff check
       - run: uv run --locked mypy
       - run: uv run --locked pytest --cov
+      - name: Test post-merge matrix selection
+        if: matrix.os == 'ubuntu-latest' && matrix.python == '3.15'
+        run: uv run --locked pytest .github/scripts
       - name: Build source distribution and wheel
         if: matrix.python == '3.15'
         run: uv build
@@ -46,6 +76,22 @@ jobs:
           for package in "${packages[@]}"; do
             uv run --isolated --with "$package" rb-dmx1-artnet-bridge --help
           done
+      - name: Identify the tested PR merge tree
+        id: tree
+        if: github.event_name == 'pull_request' && matrix.os == 'ubuntu-latest' && matrix.python == '3.15'
+        run: |
+          tree=$(git rev-parse "$GITHUB_SHA^{tree}")
+          echo "$tree" > "$RUNNER_TEMP/tested-tree.txt"
+          echo "id=$tree" >> "$GITHUB_OUTPUT"
+      - name: Record the tree for post-merge comparison
+        if: steps.tree.outputs.id != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        continue-on-error: true
+        with:
+          name: pr-${{ github.event.number }}-tree-${{ steps.tree.outputs.id }}
+          path: ${{ runner.temp }}/tested-tree.txt
+          overwrite: true
+          retention-days: 7
       - name: Save tested distributions
         if: matrix.os == 'ubuntu-latest' && matrix.python == '3.15'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

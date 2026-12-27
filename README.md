@@ -46,7 +46,7 @@ that the bridge has accepted a frame.
 | Option | Default | Effect |
 | --- | --- | --- |
 | `--universe N` | `0` | Select the Art-Net port address from `0` through `32767`. |
-| `--exit-on-idle` | Off | Exit after 15 seconds without initial input or after a signal timeout. |
+| `--exit-on-idle` | Off | Run one session without restarts. Exit after 15 seconds without initial input or after a signal timeout. |
 | `--help` | | Print usage and exit without opening the device. |
 
 While input is active, the bridge targets one frame every 12 ms using the
@@ -55,6 +55,12 @@ After one second without matching input it sends a **blackout** (all 512 channel
 at zero). By default it keeps sending zero frames to maintain the USB session
 and resumes output on the next matching packet. Press **Ctrl+C** to stop.
 On Ctrl+C during output the bridge attempts a blackout before closing the device.
+
+For continuous operation, leave `--exit-on-idle` off. The bridge retries a failed
+frame at the next tick and reopens UDP and USB after persistent errors. The CLI
+watchdog replaces a crashed or stalled worker. Keep the sender running because
+a new session waits for fresh input. See [automatic recovery](docs/bridge.md#automatic-recovery)
+before using the bridge live. An unreachable adapter cannot receive a blackout.
 
 ### Device selection
 
@@ -141,7 +147,7 @@ assert len(reports) == 9
 
 | Export | Purpose |
 | --- | --- |
-| `run(universe, exit_on_idle=False)` | Run the blocking bridge loop on the local computer. |
+| `run(universe, exit_on_idle=False)` | Run the blocking loop with session recovery in the calling process. |
 | `main(argv=None)` | Parse CLI arguments and start the bridge. |
 | `decode_dmx(packet, universe)` | Return channel bytes or `None` for invalid or unrelated datagrams. |
 | `encode_reports(channels)` | Yield nine HIDAPI reports for one frame. Invalid frame sizes raise `ValueError` on iteration. |
@@ -221,6 +227,7 @@ uv run --locked pytest -k timeout
 | [Art-Net](tests/test_artnet.py) | Packet validation, address selection and length limits |
 | [Reports](tests/test_reports.py) | DMX start code, channel order, HID block boundaries and padding |
 | [Bridge](tests/test_bridge.py) | Frame timing, blackout, recovery and shutdown |
+| [Watchdog](tests/test_watchdog.py) | Worker progress, restart, cleanup and intentional shutdown |
 | [CLI](tests/test_cli.py) | Arguments, diagnostics and exit codes |
 | [Handshake](tests/test_handshake.py) | Startup messages, invalid replies and timeouts |
 | [Device](tests/test_device.py) | Interface discovery, USB reads and writes, handle cleanup |
@@ -253,16 +260,24 @@ uv run --locked ruff format --check
 uv run --locked ruff check
 uv run --locked mypy
 uv run --locked pytest --cov
+uv run --locked pytest .github/scripts
 ```
 
 The coverage run enforces a **90% minimum** across statements and branches.
 Use plain `pytest` when working on individual tests. To apply formatting, run
 `uv run --locked ruff format`.
 
-[GitHub Actions](.github/workflows/ci.yml) runs these checks on Windows, macOS and
-Linux with Python 3.11 through 3.15 on pushes, pull requests and manual runs.
-The Python 3.15 jobs also build a source distribution and a wheel and check the
-installed CLI outside the checkout. Run `uv build` to create both packages in `dist/`.
+[GitHub Actions](.github/workflows/ci.yml) tests pull requests and manual runs on
+Windows, macOS and Linux with Python 3.11 through 3.15. Pushing to a feature
+branch updates the PR checks without starting a second push run. The Python
+3.15 jobs also build a source distribution and a wheel and check the installed
+CLI outside the checkout. Run `uv build` to create both packages in `dist/`.
+
+On a push to `main`, CI compares the merged Git tree with the tree tested by
+the latest CI run for the merged PR. If the trees match and all 15 jobs passed,
+CI runs only the Ubuntu 3.15 job after the comparison. It builds and tests fresh
+packages on `main`. A changed tree, missing evidence or an API error triggers
+the full matrix. The script tests above simulate GitHub responses locally.
 
 [Dependabot](.github/dependabot.yml) checks Python packages and GitHub Actions
 weekly. To refresh dependencies manually, run `uv lock --upgrade`, review the
@@ -275,7 +290,8 @@ includes an installable wheel (`.whl`), a Python source distribution (`.tar.gz`)
 and `SHA256SUMS`. To install a downloaded wheel in an active virtual environment,
 run `python -m pip install path/to/package.whl` with the actual wheel path.
 
-For new tags, the [release workflow](https://github.com/rudnerbjoern/rb-dmx1-artnet-bridge/actions/workflows/release.yml)
+After a release PR merges and CI succeeds on `main`, the
+[release workflow](https://github.com/rudnerbjoern/rb-dmx1-artnet-bridge/actions/workflows/release.yml)
 publishes the same tested packages to GitHub, TestPyPI and PyPI in that order.
 The [maintainer guide](https://github.com/rudnerbjoern/rb-dmx1-artnet-bridge/blob/main/docs/releases.md)
 covers publisher setup, version bumps, first publication and recovery.

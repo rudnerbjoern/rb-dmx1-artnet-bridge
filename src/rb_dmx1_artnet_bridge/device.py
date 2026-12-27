@@ -7,6 +7,7 @@ import time
 
 import hid
 
+from .diagnostics import report as status
 from .handshake import (
     HANDSHAKE_HEADER,
     HOST_IDENTITY,
@@ -93,7 +94,7 @@ class Device:
         time.sleep(0.24)
         self.write(b"\0" + DMX_CONFIGURATION)
         time.sleep(REPORT_PERIOD)
-        print("RB-DMX1 startup acknowledged; DMX timing configured", flush=True)
+        status("RB-DMX1 startup acknowledged; DMX timing configured")
 
     def send(self, channels: bytes) -> None:
         """Write one frame in nine blocks, stopping at the first error.
