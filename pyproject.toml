@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "rb-dmx1-artnet-bridge"
-version = "0.1.0"
+version = "0.2.0"
 description = "Forward a local Art-Net universe to a Pioneer DJ RB-DMX1 over USB HID."
 readme = "README.md"
 requires-python = ">=3.11"

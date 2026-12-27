@@ -1,5 +1,15 @@
 ## RB-DMX1 Art-Net Bridge VERSION
 
+The bridge now retries interrupted USB and UDP sessions. The CLI watchdog
+restarts a worker that exits unexpectedly or stops making progress for ten
+seconds. Windows receivers also ignore oversized UDP packets.
+
+**Upgrading from 0.1:** The default CLI and Python `run()` keep retrying
+after a transport failure. Use `--exit-on-idle` or `exit_on_idle=True` for
+a single session that also ends on signal loss. Review the
+[upgrade guide](https://github.com/rudnerbjoern/rb-dmx1-artnet-bridge/blob/vVERSION/README.md#upgrading-from-01)
+before updating an integration.
+
 See the [bridge guide](https://github.com/rudnerbjoern/rb-dmx1-artnet-bridge/blob/vVERSION/docs/bridge.md)
 and [Art-Net sender examples](https://github.com/rudnerbjoern/rb-dmx1-artnet-bridge/blob/vVERSION/docs/artnet.md).
 
