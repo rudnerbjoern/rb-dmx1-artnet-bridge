@@ -11,7 +11,8 @@
     "Build ArtDmx with opcode 0x5000 (00 50), big-endian version >=14 and a little-endian Port-Address. Encode the even channel count (2..512) at bytes 16:18 in big-endian order. Append exactly that many bytes from channel 1 without a start code.",
     "Expect one frame per REPORT_PERIOD (12 ms target). Each cycle reads up to 64 queued datagrams and uses the last valid match regardless of ArtDmx Sequence. The nine HID reports per frame carry block indices 1..9 and no sequence number.",
     "Keep sending matching frames even when values are unchanged. One second without a match triggers blackout during output. With --exit-on-idle, exit after 15 seconds without a first match or after one blackout on signal loss.",
-    "Use run for blocking continuous output. Validate the universe in Python before calling run. Only one process should own the RB-DMX1 and listen on the bridge port.",
+    "Use run for blocking output with automatic session recovery. Validate the universe before calling run. Only one worker should own the RB-DMX1 and listen on the bridge port.",
+    "Use the default CLI for the process watchdog. It replaces a crashed worker or one stalled for 10 seconds. A new session requires fresh input. --exit-on-idle runs one session with no automatic restart.",
     "For direct USB output use with Device() as device, call device.start() once and send 1..512 channel bytes per frame. Schedule writes and send any final blackout yourself. Closing the handle only releases it.",
     "Log the failing Device operation and exception. Startup waits up to 3 s each for stages 0x13 and 0x15. HIDAPI writes require 65 bytes including the report ID. After close, create a new Device and call start() before sending."
   ]

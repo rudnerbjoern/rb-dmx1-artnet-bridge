@@ -48,7 +48,13 @@ addopts = ["--import-mode=importlib", "-ra"]
 filterwarnings = ["error"]
 
 [tool.coverage.run]
-source = ["rb_dmx1_artnet_bridge"]
+# Keep unexecuted modules in the totals even when VS Code passes --cov=.
+source_dirs = ["src/rb_dmx1_artnet_bridge"]
+omit = [
+    ".github/*", ".local-work/*", ".tmp/*", ".venv*/*",
+    "build/*", "dist/*", "docs/*", "README.md", "tests/*", "website/*",
+]
+relative_files = true
 branch = true
 
 [tool.coverage.report]

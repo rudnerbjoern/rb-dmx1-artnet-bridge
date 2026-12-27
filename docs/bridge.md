@@ -80,11 +80,11 @@ python -m rb_dmx1_artnet_bridge --universe 291 --exit-on-idle
 | Option | Default | Meaning |
 | --- | --- | --- |
 | `--universe N` | `0` | Decimal Art-Net Port-Address from 0 to 32767 inclusive. |
-| `--exit-on-idle` | Off | Stop after 15 seconds waiting for the first match or after a one-second signal timeout during output. |
+| `--exit-on-idle` | Off | Run one session without retries or a watchdog. Stop after 15 seconds waiting for the first match or after a one-second signal timeout during output. |
 | `-h`, `--help` | Off | Print usage without opening a socket or USB device. |
 
 Normal completion and help exit with status 0. Invalid arguments such as
-`--universe 32768` print usage and exit with 2. The CLI reports `OSError`
+`--universe 32768` print usage and exit with 2. In single-session mode the CLI reports `OSError`
 (including `TimeoutError`), `RuntimeError` and `ValueError` from `run` on
 stderr and exits with 1. For exception handling in your application see the
 [Python API](python-api.md).
@@ -181,11 +181,37 @@ The initial signal timer starts after USB startup. Only valid matching
 packets refresh it. The loop checks elapsed time after reading pending
 packets, so timing depends on when it processes input.
 
+## Automatic recovery
+
+Use the default CLI for continuous output. Keep the sender streaming even if
+the levels do not change. Only one worker owns the socket and USB handle.
+
+| Fault | What happens in continuous mode |
+| --- | --- |
+| Malformed or unrelated UDP packet | Ignore it without extending the signal timeout. |
+| Unexpected decoder exception | Skip that packet. Three consecutive exceptions trigger a session reset. |
+| One failed frame write | Start again at block 1 on the next output cycle using the latest levels or blackout if input has expired. |
+| Two consecutive failed frames or a receive error | Attempt a blackout if startup completed, close USB and UDP, then retry after one second. |
+| Port busy, adapter missing or ambiguous, or startup failure | Wait one second after each failure and retry the full session without an attempt limit. |
+| Unexpected worker exit or ten seconds without progress | The CLI watchdog replaces the worker after it has stopped. A blocked worker gets one second to exit before forced termination. The restart delay is one second. |
+
+During ordinary signal loss, blackout and recovery use the **same** USB session.
+After a reset the bridge discards saved levels and the old socket queue. It
+waits for a fresh matching packet before starting the new USB session. Watch
+stderr for `Bridge reset` and `Watchdog` messages. Repeated messages mean
+the fault still needs attention. Normal input waits and retry delays are
+healthy activity for the watchdog.
+
+The watchdog cannot restore power, recover an unresponsive operating system
+or restart itself if the supervisor exits. A disconnected adapter or a forced
+stop can leave the last output in effect. Before a show, check actual DMX
+output and each fixture's signal-loss behavior with the intended rig.
+Use independent controls wherever a blackout must be guaranteed.
+
 ## Shutdown and troubleshooting
 
-Press Ctrl+C to stop. Inside the receive loop a `KeyboardInterrupt` before
-any match closes without a frame. Once channel data exists the handler
-attempts one blackout, including if interrupted during startup. The loop
+Press Ctrl+C to stop, including during retries. Before USB startup completes,
+the bridge closes without sending a frame. During output it attempts one blackout. The loop
 closes the device in `finally` and the socket context releases the port.
 A write failure, unplug or forced termination can prevent blackout. Do not
 rely on process termination to put fixtures in a particular state.
@@ -197,7 +223,7 @@ rely on process termination to put fixtures in a particular state.
 | `Cannot open RB-DMX1` | Close other controller software. Verify that your account can open the selected HID device, including device permissions on Linux. |
 | Stuck at `Listening` | Check IPv4 loopback, destination port, Port-Address and even payload length. Try the [Python sender](artnet.md) alone. |
 | `did not return startup stage` or rejected response | Check USB connectivity and competing access. Close the session and retry with one RB-DMX1. A startup timeout is independent of Art-Net idle timeouts. |
-| `Short HID write` or `HID write failed` | Treat the frame as incomplete. Check the connection and permissions before reopening and starting a fresh session. There is no automatic reconnect. |
+| `Short HID write` or `HID write failed` | Treat the frame as incomplete. Check the cable, power and USB access. The default CLI retries automatically. |
 | Lights go dark on an unchanged scene | Send full frames continuously. A change-only sender can leave a gap of one second and trigger blackout. Also verify fixture addresses and output with a receiver. |
 
 ## Hardware-free tests and hardware limits

@@ -12,7 +12,14 @@ loopback on `ARTNET_PORT` (6454) and opens the device immediately. Validate
 the Port-Address before calling it. Unlike the CLI, `run` does not range-check
 the integer. The following program requires one connected RB-DMX1. Disconnect
 the DMX output for testing. Without a matching sender it returns after about
-15 seconds because `exit_on_idle` is enabled.
+15 seconds because `exit_on_idle` is enabled. This single-session mode
+propagates transport errors to the caller.
+
+With the default `exit_on_idle=False`, `run` retries failed sessions in the
+calling process until interrupted. It waits one second between attempts and
+requires fresh input after reopening. Use the [CLI watchdog](bridge.md)
+for recovery from worker crashes or hangs. Direct `Device` calls still raise
+errors without automatic retries.
 
 ```python
 from rb_dmx1_artnet_bridge import run
@@ -37,7 +44,10 @@ timing](bridge.md) for Ctrl+C behavior and write failures.
 `main(argv: Sequence[str] | None = None) -> None` uses the process arguments
 when `argv` is `None`. Pass a list without the program name for explicit
 options. For example, `main(["--universe", "0", "--exit-on-idle"])` runs the
-blocking bridge. The CLI converts `OSError`, `RuntimeError` and `ValueError`
+blocking bridge. Without `--exit-on-idle`, `main` starts a supervised worker.
+Call it under an `if __name__ == "__main__":` guard in scripts so the spawned
+worker can import the entry module. In single-session mode the CLI converts
+`OSError`, `RuntimeError` and `ValueError`
 from `run` to `SystemExit(1)`. Invalid arguments raise `SystemExit(2)`.
 Help works without hardware.
 
